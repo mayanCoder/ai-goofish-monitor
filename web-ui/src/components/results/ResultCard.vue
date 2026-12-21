@@ -20,6 +20,7 @@ interface Props {
 const props = defineProps<Props>()
 const emit = defineEmits<{
   (e: 'toggle-block', item: ResultItem): void
+  (e: 'select-item', item: ResultItem): void
 }>()
 const { t } = useI18n()
 
@@ -40,9 +41,11 @@ const crawlTime = props.item.爬取时间
   ? formatDateTime(props.item.爬取时间, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
   : t('common.unknown')
 const matchScore = ai?.value_score ?? 0
+const isSelected = computed(() => props.item._status === 'selected')
 const isHidden = computed(() => props.item._effective_hidden === true || props.item._status === 'hidden')
 const isRuleHidden = computed(() => props.item._hidden_reason === 'rule')
-const canToggleBlock = computed(() => props.item._hidden_reason !== 'rule' && props.item._hidden_reason !== 'expired')
+const canToggleBlock = computed(() => !isSelected.value && props.item._hidden_reason !== 'rule' && props.item._hidden_reason !== 'expired')
+const canSelect = computed(() => !isHidden.value && !isSelected.value)
 const hiddenLabel = computed(() => {
   if (props.item._hidden_reason === 'rule') return t('results.card.blacklisted')
   if (props.item._hidden_reason === 'expired') return t('results.card.expired')
@@ -53,7 +56,7 @@ const expanded = ref(false)
 </script>
 
 <template>
-  <Card class="group flex flex-col h-full border-none shadow-glass hover:shadow-card-hover transition-all duration-300 rounded-2xl overflow-hidden bg-white/80 backdrop-blur-sm" :class="{ 'opacity-50': isHidden }">
+  <Card class="group flex flex-col h-full border-none shadow-glass hover:shadow-card-hover transition-all duration-300 rounded-2xl overflow-hidden bg-white/80 backdrop-blur-sm" :class="{ 'opacity-50': isHidden, 'ring-2 ring-emerald-500/80': isSelected }">
     <!-- Image Header -->
     <div class="relative aspect-[4/3] overflow-hidden">
       <div class="absolute inset-0 bg-slate-200 animate-pulse" v-if="!imageUrl"></div>
@@ -70,7 +73,10 @@ const expanded = ref(false)
       </div>
       <!-- Overlays -->
       <div class="absolute top-3 left-3 flex gap-2">
-        <Badge v-if="isRecommended && !isHidden" variant="default" class="bg-emerald-500/90 backdrop-blur-md border-none shadow-sm">
+        <Badge v-if="isSelected" variant="default" class="bg-emerald-600 text-white backdrop-blur-md border-none shadow-sm">
+          已选定
+        </Badge>
+        <Badge v-else-if="isRecommended && !isHidden" variant="default" class="bg-emerald-500/90 backdrop-blur-md border-none shadow-sm">
           {{ t('results.card.curated') }}
         </Badge>
         <Badge v-if="isRuleHidden" variant="secondary" class="bg-slate-900/75 text-white border-none backdrop-blur-md shadow-sm">
@@ -139,6 +145,16 @@ const expanded = ref(false)
         <p class="text-xs leading-relaxed text-slate-600" :class="{ 'line-clamp-2': !expanded }">
            {{ ai?.reason || t('results.card.analyzing') }}
         </p>
+
+        <div v-if="ai?.risk_tags?.length" class="mt-2 flex flex-wrap gap-1">
+          <span
+            v-for="tag in ai.risk_tags.slice(0, 4)"
+            :key="tag"
+            class="inline-flex items-center rounded-md bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
+          >
+            {{ tag }}
+          </span>
+        </div>
         
         <button
           type="button"
@@ -183,9 +199,25 @@ const expanded = ref(false)
           <span>{{ crawlTime }}</span>
         </div>
       </div>
-      <a :href="info.商品链接" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1 text-primary font-bold hover:gap-1.5 transition-all">
-        {{ t('results.card.detail') }} <ExternalLink class="w-3 h-3" />
-      </a>
+      <div class="flex items-center gap-2">
+        <button
+          v-if="canSelect"
+          type="button"
+          class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white shadow-sm hover:bg-emerald-700 transition-colors"
+          @click="emit('select-item', props.item)"
+        >
+          <CheckCircle2 class="w-3 h-3" /> 选定并停任务
+        </button>
+        <span
+          v-else-if="isSelected"
+          class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700"
+        >
+          <CheckCircle2 class="w-3 h-3" /> 已选定
+        </span>
+        <a :href="info.商品链接" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1 text-primary font-bold hover:gap-1.5 transition-all">
+          {{ t('results.card.detail') }} <ExternalLink class="w-3 h-3" />
+        </a>
+      </div>
     </CardFooter>
   </Card>
 </template>

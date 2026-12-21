@@ -61,6 +61,14 @@ DEFAULT_IMAGE_DOWNLOAD_CONCURRENCY = max(
     1,
     _positive_int(os.getenv("IMAGE_DOWNLOAD_CONCURRENCY", "3"), 3),
 )
+DEFAULT_MAX_AI_IMAGES = max(
+    1,
+    _positive_int(os.getenv("MAX_AI_IMAGES", "5"), 5),
+)
+DEFAULT_AI_MAX_RETRIES = max(
+    1,
+    _positive_int(os.getenv("AI_MAX_RETRIES", "2"), 2),
+)
 
 
 def safe_print(text):
@@ -324,7 +332,12 @@ async def get_ai_analysis(product_data, image_paths=None, prompt_text=""):
 
     image_data_urls = []
     if image_paths:
-        for path in image_paths:
+        selected_paths = image_paths[:DEFAULT_MAX_AI_IMAGES]
+        if len(image_paths) > len(selected_paths):
+            safe_print(
+                f"   [AI分析] 商品图片共 {len(image_paths)} 张，为控制 token 仅发送前 {len(selected_paths)} 张"
+            )
+        for path in selected_paths:
             base64_image = encode_image_to_base64(path)
             if base64_image:
                 image_data_urls.append(f"data:image/jpeg;base64,{base64_image}")
@@ -369,7 +382,7 @@ async def get_ai_analysis(product_data, image_paths=None, prompt_text=""):
         safe_print(f"   [日志] 保存AI分析日志时出错: {e}")
 
     # 增强的AI调用，包含更严格的结构化输出控制和重试机制
-    max_retries = 4
+    max_retries = DEFAULT_AI_MAX_RETRIES
     api_mode = CHAT_COMPLETIONS_API_MODE
     use_response_format = ENABLE_RESPONSE_FORMAT
     use_temperature = True

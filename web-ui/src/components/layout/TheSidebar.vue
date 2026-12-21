@@ -2,11 +2,8 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { 
-  LayoutDashboard, 
   ListTodo, 
-  Users, 
   Layers, 
-  Terminal, 
   Settings2,
   ChevronRight
 } from 'lucide-vue-next'
@@ -20,12 +17,9 @@ const { isConnected } = useWebSocket()
 const { t } = useI18n()
 
 const navItems = computed(() => [
-  { to: '/dashboard', label: t('sidebar.dashboard'), icon: LayoutDashboard },
-  { to: '/tasks', label: t('sidebar.tasks'), icon: ListTodo },
-  { to: '/accounts', label: t('sidebar.accounts'), icon: Users },
-  { to: '/results', label: t('sidebar.results'), icon: Layers },
-  { to: '/logs', label: t('sidebar.logs'), icon: Terminal },
-  { to: '/settings', label: t('sidebar.settings'), icon: Settings2 },
+  { to: '/tasks', label: '找货任务', icon: ListTodo },
+  { to: '/results', label: '筛选结果', icon: Layers },
+  { to: '/settings', label: '设置', icon: Settings2 },
 ])
 
 const connectionLabel = computed(() => (

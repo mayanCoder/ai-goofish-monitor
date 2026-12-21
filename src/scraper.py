@@ -57,7 +57,10 @@ from src.services.price_history_service import (
     load_price_snapshots,
     record_market_snapshots,
 )
-from src.services.result_storage_service import load_processed_link_keys
+from src.services.result_storage_service import (
+    load_processed_link_keys,
+    load_result_blacklist_keywords,
+)
 from src.services.seller_profile_cache import SellerProfileCache
 from src.services.search_pagination import (
     advance_search_page,
@@ -104,10 +107,10 @@ def _resolve_browser_channel() -> str:
 
 
 def _should_analyze_images(task_config: dict) -> bool:
-    raw_value = task_config.get("analyze_images", True)
+    raw_value = task_config.get("analyze_images", False)
     if isinstance(raw_value, bool):
         return raw_value
-    return str(raw_value).strip().lower() not in {"false", "0", "no", "off"}
+    return str(raw_value).strip().lower() in {"true", "1", "yes", "on"}
 
 
 # 搜索页区域弹窗的 class 带 CSS Module hash，线上同时存在多套 hash。
@@ -538,6 +541,9 @@ async def scrape_xianyu(task_config: dict, debug_limit: int = 0):
     historical_snapshots = load_price_snapshots(keyword)
     result_filename = build_result_filename(keyword)
     processed_links = load_processed_link_keys(keyword)
+    blacklist_keywords = tuple(await load_result_blacklist_keywords(result_filename))
+    if blacklist_keywords:
+        print(f"LOG: 已加载 {len(blacklist_keywords)} 条黑名单规则，将在 AI 分析前预过滤。")
     if processed_links:
         print(f"LOG: 发现已存在结果集 {result_filename}，已加载 {len(processed_links)} 个历史商品用于去重。")
     else:
@@ -1157,6 +1163,7 @@ async def scrape_xianyu(task_config: dict, debug_limit: int = 0):
                                         seller_id=str(user_id) if user_id else None,
                                         zhima_credit_text=zhima_credit_text,
                                         registration_duration_text=registration_duration_text,
+                                        blacklist_keywords=blacklist_keywords,
                                     )
                                 )
 

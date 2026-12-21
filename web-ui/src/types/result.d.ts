@@ -101,7 +101,7 @@ export interface ResultItem {
   "卖家信息": SellerInfo;
   ai_analysis: AiAnalysis;
   price_insight?: PriceInsight;
-  _status?: 'active' | 'hidden' | 'expired';
+  _status?: 'active' | 'hidden' | 'expired' | 'selected';
   _effective_hidden?: boolean;
   _hidden_reason?: 'manual' | 'rule' | 'expired' | null;
   _matched_blacklist_keywords?: string[];

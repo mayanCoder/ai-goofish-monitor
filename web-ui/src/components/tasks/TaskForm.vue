@@ -107,7 +107,7 @@ watch(() => [props.mode, props.initialData, props.defaultValues, props.defaultAc
         defaultValues.account_state_file ||
         props.initialData.account_state_file ||
         AUTO_ACCOUNT_VALUE,
-      analyze_images: defaultValues.analyze_images ?? props.initialData.analyze_images ?? true,
+      analyze_images: defaultValues.analyze_images ?? props.initialData.analyze_images ?? false,
       free_shipping: defaultValues.free_shipping ?? props.initialData.free_shipping ?? true,
       new_publish_option:
         defaultValues.new_publish_option || props.initialData.new_publish_option || '__none__',
@@ -123,7 +123,7 @@ watch(() => [props.mode, props.initialData, props.defaultValues, props.defaultAc
       task_name: '',
       keyword: '',
       description: '',
-      analyze_images: true,
+      analyze_images: false,
       max_pages: 3,
       personal_only: true,
       min_price: undefined,
@@ -247,7 +247,7 @@ function handleSubmit() {
 
   submitData.decision_mode = decisionMode
   submitData.account_strategy = currentAccountStrategy
-  submitData.analyze_images = submitData.analyze_images !== false
+  submitData.analyze_images = submitData.analyze_images === true
   submitData.keyword_rules = decisionMode === 'keyword' ? keywordRules : []
   if (decisionMode === 'keyword' && !submitData.description) {
     submitData.description = ''
@@ -300,7 +300,7 @@ function handleSubmit() {
         <div class="space-y-1 sm:col-span-3">
           <Switch id="analyze-images" v-model="form.analyze_images" />
           <p class="text-xs text-gray-500">
-            {{ t('tasks.form.analyzeImagesHint') }}
+            默认关闭（纯文本模式，适配 DeepSeek）。后续如需让 AI 看图再切换支持 Vision 的模型并开启。
           </p>
         </div>
       </div>
@@ -331,42 +331,47 @@ function handleSubmit() {
         <Label for="max-pages" class="sm:text-right">{{ t('tasks.form.maxPages') }}</Label>
         <Input id="max-pages" v-model.number="form.max_pages" type="number" class="sm:col-span-3" />
       </div>
-      <div class="grid gap-2 sm:grid-cols-4 sm:items-center sm:gap-4">
-        <Label for="cron" class="sm:text-right">{{ t('tasks.form.schedule') }}</Label>
-        <div class="space-y-2 sm:col-span-3">
-          <Tabs v-model="cronMode" class="w-full">
-            <TabsList class="grid w-full grid-cols-2">
-              <TabsTrigger value="preset">{{ t('tasks.form.cronPresetTab') }}</TabsTrigger>
-              <TabsTrigger value="custom">{{ t('tasks.form.cronCustomTab') }}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="preset">
-              <Select v-model="presetCronValue">
-                <SelectTrigger>
-                  <SelectValue :placeholder="t('tasks.form.cronPlaceholder')" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem v-for="preset in cronPresets" :key="preset.value" :value="preset.value">
-                    {{ preset.label }}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </TabsContent>
-            <TabsContent value="custom">
-              <Input
-                id="cron"
-                v-model="form.cron"
-                :placeholder="t('tasks.form.cronCustomPlaceholder')"
-              />
-              <p class="text-xs text-gray-500 mt-1">
-                {{ t('tasks.form.cronCustomHintLine1') }}
-              </p>
-              <p class="text-xs text-gray-500">
-                {{ t('tasks.form.cronCustomHintLine2') }}
-              </p>
-            </TabsContent>
-          </Tabs>
+      <details class="rounded-xl border border-slate-200/70 bg-slate-50/60 p-3">
+        <summary class="cursor-pointer text-sm font-medium text-slate-600 select-none">
+          高级：定时调度（默认关闭，仅手动触发）
+        </summary>
+        <div class="mt-3 grid gap-2 sm:grid-cols-4 sm:items-center sm:gap-4">
+          <Label for="cron" class="sm:text-right">{{ t('tasks.form.schedule') }}</Label>
+          <div class="space-y-2 sm:col-span-3">
+            <Tabs v-model="cronMode" class="w-full">
+              <TabsList class="grid w-full grid-cols-2">
+                <TabsTrigger value="preset">{{ t('tasks.form.cronPresetTab') }}</TabsTrigger>
+                <TabsTrigger value="custom">{{ t('tasks.form.cronCustomTab') }}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="preset">
+                <Select v-model="presetCronValue">
+                  <SelectTrigger>
+                    <SelectValue :placeholder="t('tasks.form.cronPlaceholder')" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="preset in cronPresets" :key="preset.value" :value="preset.value">
+                      {{ preset.label }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </TabsContent>
+              <TabsContent value="custom">
+                <Input
+                  id="cron"
+                  v-model="form.cron"
+                  :placeholder="t('tasks.form.cronCustomPlaceholder')"
+                />
+                <p class="text-xs text-gray-500 mt-1">
+                  {{ t('tasks.form.cronCustomHintLine1') }}
+                </p>
+                <p class="text-xs text-gray-500">
+                  {{ t('tasks.form.cronCustomHintLine2') }}
+                </p>
+              </TabsContent>
+            </Tabs>
+          </div>
         </div>
-      </div>
+      </details>
       <div class="grid gap-2 sm:grid-cols-4 sm:items-center sm:gap-4">
         <Label class="sm:text-right">{{ t('tasks.form.accountStrategyLabel') }}</Label>
         <div class="space-y-2 sm:col-span-3">

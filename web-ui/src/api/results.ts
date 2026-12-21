@@ -72,3 +72,12 @@ export async function updateItemStatus(filename: string, itemId: string, status:
     body: JSON.stringify({ status }),
   })
 }
+
+export async function selectItemAndStopTask(
+  filename: string,
+  itemId: string
+): Promise<{ message: string; status: string; stopped_task_ids: number[] }> {
+  return await http(`/api/results/${filename}/items/${itemId}/select`, {
+    method: 'POST',
+  })
+}

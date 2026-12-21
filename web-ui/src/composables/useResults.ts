@@ -32,7 +32,7 @@ export function useResults() {
   function loadPersistedFilters(): Required<Omit<GetResultContentParams, 'page' | 'limit'>> {
     const defaults: Required<Omit<GetResultContentParams, 'page' | 'limit'>> = {
       recommended_only: false,
-      ai_recommended_only: false,
+      ai_recommended_only: true,
       keyword_recommended_only: false,
       include_hidden: false,
       sort_by: 'crawl_time',
@@ -233,6 +233,20 @@ export function useResults() {
     }
   }
 
+  async function selectItem(item: ResultItem) {
+    if (!selectedFile.value) return null
+    const itemId = item.商品信息?.商品ID
+    if (!itemId) return null
+    try {
+      const response = await resultsApi.selectItemAndStopTask(selectedFile.value, itemId)
+      await fetchResults()
+      return response
+    } catch (e) {
+      if (e instanceof Error) error.value = e
+      throw e
+    }
+  }
+
   async function saveBlacklistRules(keywords: string[]) {
     if (!selectedFile.value) return
     isSavingBlacklist.value = true
@@ -307,6 +321,7 @@ export function useResults() {
     exportSelectedResults,
     deleteSelectedFile,
     toggleItemBlock,
+    selectItem,
     blacklistKeywords,
     isSavingBlacklist,
     saveBlacklistRules,

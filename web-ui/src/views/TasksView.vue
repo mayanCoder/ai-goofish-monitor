@@ -9,9 +9,11 @@ import TaskCreateDialog from '@/components/tasks/TaskCreateDialog.vue'
 import TasksTable from '@/components/tasks/TasksTable.vue'
 import TaskForm from '@/components/tasks/TaskForm.vue'
 import { listAccounts, type AccountItem } from '@/api/accounts'
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
+import { createTaskWithAI } from '@/api/tasks'
 import {
   Dialog,
   DialogContent,
@@ -46,6 +48,60 @@ const isCriteriaSubmitting = ref(false)
 const isDeleteDialogOpen = ref(false)
 const taskToDeleteId = ref<number | null>(null)
 const accountOptions = ref<AccountItem[]>([])
+
+// Quick find ("一句话找货")
+const quickKeyword = ref('')
+const quickMinPrice = ref('')
+const quickMaxPrice = ref('')
+const quickDescription = ref('')
+const isQuickSubmitting = ref(false)
+
+async function handleQuickFind() {
+  const keyword = quickKeyword.value.trim()
+  const description = quickDescription.value.trim()
+  if (!keyword) {
+    toast({ title: '请输入想找的商品关键词', variant: 'destructive' })
+    return
+  }
+  if (!description) {
+    toast({ title: '请简单描述筛选要求（例如：个人自用、无拆修）', variant: 'destructive' })
+    return
+  }
+  isQuickSubmitting.value = true
+  try {
+    await createTaskWithAI({
+      task_name: keyword,
+      keyword,
+      description,
+      min_price: quickMinPrice.value ? String(quickMinPrice.value) : undefined,
+      max_price: quickMaxPrice.value ? String(quickMaxPrice.value) : undefined,
+      max_pages: 2,
+      personal_only: true,
+      free_shipping: true,
+      analyze_images: false,
+      cron: undefined,
+      decision_mode: 'ai',
+      keyword_rules: [],
+    })
+    toast({
+      title: '正在生成筛选标准',
+      description: `任务「${keyword}」正在创建（纯文本模式、仅手动触发），稍后刷新点击「开始扫描」即可。`,
+    })
+    quickKeyword.value = ''
+    quickMinPrice.value = ''
+    quickMaxPrice.value = ''
+    quickDescription.value = ''
+    setTimeout(() => fetchTasks(), 2000)
+  } catch (e) {
+    toast({
+      title: '快速创建失败',
+      description: (e as Error).message,
+      variant: 'destructive',
+    })
+  } finally {
+    isQuickSubmitting.value = false
+  }
+}
 
 const taskToDelete = computed(() => {
   if (taskToDeleteId.value === null) return null
@@ -150,6 +206,10 @@ async function handleRefreshCriteria() {
 
 async function handleStartTask(taskId: number) {
   try {
+    const target = tasks.value.find((task) => task.id === taskId)
+    if (target && !target.enabled) {
+      await updateTask(taskId, { enabled: true })
+    }
     await startTask(taskId)
   } catch (e) {
     toast({
@@ -206,9 +266,30 @@ onMounted(fetchAccountOptions)
   <div>
     <div class="flex justify-between items-center mb-6">
       <h1 class="text-2xl font-bold text-gray-800">
-        {{ t('tasks.title') }}
+        找货任务
       </h1>
       <TaskCreateDialog :account-options="accountOptions" @created="fetchTasks" />
+    </div>
+
+    <!-- 一句话快速找货 -->
+    <div class="app-surface p-4 mb-6">
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800">快速找货（纯文本 AI 筛选 · 手动触发 · 选定即停）</h2>
+          <span class="text-xs text-slate-400">默认不传图片，适配 DeepSeek</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <Input v-model="quickKeyword" placeholder="商品关键词，如 MacBook Air M1" class="sm:col-span-2" />
+          <Input v-model="quickMinPrice" type="number" placeholder="最低价 (可选)" />
+          <Input v-model="quickMaxPrice" type="number" placeholder="最高价 (可选)" />
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <Input v-model="quickDescription" placeholder="你的要求，如：个人自用、信用极好、无拆修、支持邮寄" class="flex-1" />
+          <Button :disabled="isQuickSubmitting" @click="handleQuickFind">
+            {{ isQuickSubmitting ? '创建中...' : '创建找货任务' }}
+          </Button>
+        </div>
+      </div>
     </div>
 
     <!-- Edit Task Dialog -->

@@ -1,14 +1,21 @@
 """
 结果文件管理路由
 """
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from enum import Enum
 
 from pydantic import BaseModel
 from urllib.parse import quote
 
+from src.api.dependencies import (
+    get_process_service,
+    get_scheduler_service,
+    get_task_service,
+)
+from src.domain.models.task import TaskUpdate
 from src.services.price_history_service import build_price_history_insights
+from src.services.process_service import ProcessService
 from src.services.result_export_service import build_results_csv
 from src.services.result_file_service import (
     enrich_records_with_price_insight,
@@ -19,6 +26,7 @@ from src.services.result_storage_service import (
     delete_result_file_records,
     list_result_filenames,
     load_all_result_records,
+    load_item_record,
     load_result_blacklist_keywords,
     load_visible_result_item_ids,
     query_result_records,
@@ -26,6 +34,8 @@ from src.services.result_storage_service import (
     save_result_blacklist_keywords,
     update_item_status,
 )
+from src.services.scheduler_service import SchedulerService
+from src.services.task_service import TaskService
 
 
 router = APIRouter(prefix="/api/results", tags=["results"])
@@ -181,6 +191,7 @@ class ItemStatus(str, Enum):
     ACTIVE = "active"
     HIDDEN = "hidden"
     EXPIRED = "expired"
+    SELECTED = "selected"
 
 
 class UpdateStatusRequest(BaseModel):
@@ -193,7 +204,7 @@ class BlacklistRulesRequest(BaseModel):
 
 @router.patch("/{filename}/items/{item_id}/status")
 async def patch_item_status(filename: str, item_id: str, body: UpdateStatusRequest):
-    """更新指定商品的状态（active/hidden/expired）"""
+    """更新指定商品的状态（active/hidden/expired/selected）"""
     try:
         validate_result_filename(filename)
         updated = await update_item_status(filename, item_id, body.status.value)
@@ -202,6 +213,64 @@ async def patch_item_status(filename: str, item_id: str, body: UpdateStatusReque
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {"message": "状态已更新", "status": body.status.value}
+
+
+@router.post("/{filename}/items/{item_id}/select")
+async def select_item_and_stop_task(
+    filename: str,
+    item_id: str,
+    task_service: TaskService = Depends(get_task_service),
+    process_service: ProcessService = Depends(get_process_service),
+    scheduler_service: SchedulerService = Depends(get_scheduler_service),
+):
+    """选定商品：标记为已选定，并停止/禁用对应任务，等待用户下次手动触发。"""
+    try:
+        validate_result_filename(filename)
+        record = await load_item_record(filename, item_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="商品未找到")
+        updated = await update_item_status(filename, item_id, ItemStatus.SELECTED.value)
+        if not updated:
+            raise HTTPException(status_code=404, detail="商品未找到")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    target_task_name = str(record.get("任务名称") or "").strip()
+    target_keyword = str(record.get("搜索关键字") or "").strip()
+    all_tasks = await task_service.get_all_tasks()
+
+    matched_tasks = [
+        task for task in all_tasks
+        if target_task_name and task.task_name == target_task_name
+    ]
+    if not matched_tasks and target_keyword:
+        matched_tasks = [
+            task for task in all_tasks
+            if (task.keyword or "").strip().lower() == target_keyword.lower()
+        ]
+
+    stopped_task_ids: list[int] = []
+    for task in matched_tasks:
+        if task.id is None:
+            continue
+        if process_service.is_running(task.id):
+            await process_service.stop_task(task.id)
+        if task.enabled or task.is_running:
+            await task_service.update_task(
+                task.id,
+                TaskUpdate(enabled=False, is_running=False),
+            )
+        stopped_task_ids.append(task.id)
+
+    if stopped_task_ids:
+        refreshed_tasks = await task_service.get_all_tasks()
+        await scheduler_service.reload_jobs(refreshed_tasks)
+
+    return {
+        "message": "已选定商品并停止相关任务",
+        "status": ItemStatus.SELECTED.value,
+        "stopped_task_ids": stopped_task_ids,
+    }
 
 
 @router.get("/{filename}/blacklist-rules")

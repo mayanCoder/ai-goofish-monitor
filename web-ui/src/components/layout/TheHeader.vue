@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import DashboardTaskSearch from '@/components/layout/DashboardTaskSearch.vue'
-import LocaleToggle from '@/components/layout/LocaleToggle.vue'
 import { 
   Zap, 
   Bell, 
@@ -41,7 +40,7 @@ function goPrompts() {
   <header class="flex items-center justify-between px-6 h-16 bg-white/60 backdrop-blur-md border-b border-slate-200/60 sticky top-0 z-[100]">
     <!-- Brand Logo -->
     <RouterLink
-      to="/dashboard"
+      to="/tasks"
       class="flex items-center gap-2 group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       :aria-label="t('header.goHome')"
     >
@@ -77,10 +76,6 @@ function goPrompts() {
 
     <!-- Actions -->
     <div class="flex items-center gap-3">
-      <div class="flex items-center gap-2">
-        <LocaleToggle />
-      </div>
-
       <div class="flex items-center gap-1 sm:gap-2">
          <Button
            variant="ghost"
@@ -114,8 +109,8 @@ function goPrompts() {
            <UserCircle class="w-6 h-6 text-slate-500" />
         </div>
         <div class="text-left hidden lg:block">
-           <p class="text-xs font-black text-slate-700 leading-none mb-0.5">Xianyu Admin</p>
-           <p class="text-[10px] text-slate-400 font-medium">{{ t('header.accountManagement') }}</p>
+           <p class="text-xs font-bold text-slate-700 leading-none mb-0.5">闲鱼登录态</p>
+           <p class="text-[10px] text-slate-400 font-medium">更新 Cookie</p>
         </div>
       </Button>
 

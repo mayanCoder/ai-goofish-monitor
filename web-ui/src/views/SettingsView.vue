@@ -14,13 +14,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from '@/components/ui/toast'
 import { getPromptContent, listPrompts, updatePrompt } from '@/api/prompts'
 import NotificationSettingsPanel from '@/components/settings/NotificationSettingsPanel.vue'
-import RotationSettingsPanel from '@/components/settings/RotationSettingsPanel.vue'
 const { t } = useI18n()
 
 const {
   notificationSettings,
   aiSettings,
-  rotationSettings,
   systemStatus,
   isLoading,
   isSaving,
@@ -30,13 +28,12 @@ const {
   saveNotificationSettings,
   testNotification,
   saveAiSettings,
-  saveRotationSettings,
   testAiConnection
 } = useSettings()
 
 const activeTab = ref('ai')
 const route = useRoute()
-const validTabs = new Set(['notifications', 'ai', 'rotation', 'status', 'prompts'])
+const validTabs = new Set(['notifications', 'ai', 'status', 'prompts'])
 
 const promptFiles = ref<string[]>([])
 const selectedPrompt = ref<string | null>(null)
@@ -81,15 +78,6 @@ async function handleSaveAi() {
     notifySuccess(t('settings.ai.saved'))
   } catch (e) {
     notifyError(t('settings.ai.saveFailed'), (e as Error).message)
-  }
-}
-
-async function handleSaveRotation() {
-  try {
-    await saveRotationSettings()
-    notifySuccess(t('settings.rotation.saved'))
-  } catch (e) {
-    notifyError(t('settings.rotation.saveFailed'), (e as Error).message)
   }
 }
 
@@ -189,7 +177,6 @@ watch(selectedPrompt, async (value) => {
     <Tabs v-model="activeTab" class="w-full">
       <TabsList class="mb-4 flex w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
         <TabsTrigger class="shrink-0" value="ai">{{ t('settings.tabs.ai') }}</TabsTrigger>
-        <TabsTrigger class="shrink-0" value="rotation">{{ t('settings.tabs.rotation') }}</TabsTrigger>
         <TabsTrigger class="shrink-0" value="notifications">{{ t('settings.tabs.notifications') }}</TabsTrigger>
         <TabsTrigger class="shrink-0" value="status">{{ t('settings.tabs.status') }}</TabsTrigger>
         <TabsTrigger class="shrink-0" value="prompts">{{ t('settings.tabs.prompts') }}</TabsTrigger>
@@ -205,7 +192,7 @@ watch(selectedPrompt, async (value) => {
           <CardContent v-if="isReady" class="space-y-4">
             <div class="grid gap-2">
               <Label>API Base URL</Label>
-              <Input v-model="aiSettings.OPENAI_BASE_URL" placeholder="https://api.openai.com/v1" />
+              <Input v-model="aiSettings.OPENAI_BASE_URL" placeholder="https://api.deepseek.com/v1" />
             </div>
             <div class="grid gap-2">
               <Label>API Key</Label>
@@ -220,7 +207,10 @@ watch(selectedPrompt, async (value) => {
             </div>
             <div class="grid gap-2">
               <Label>{{ t('settings.ai.modelName') }}</Label>
-              <Input v-model="aiSettings.OPENAI_MODEL_NAME" placeholder="gpt-3.5-turbo" />
+              <Input v-model="aiSettings.OPENAI_MODEL_NAME" placeholder="deepseek-chat" />
+              <p class="text-xs text-gray-500">
+                当前默认使用纯文本筛选模式（不传图片），推荐使用 deepseek-chat。
+              </p>
             </div>
             <div class="grid gap-2">
               <Label>{{ t('settings.ai.proxy') }}</Label>
@@ -235,16 +225,6 @@ watch(selectedPrompt, async (value) => {
             <Button @click="handleSaveAi" :disabled="isSaving">{{ t('settings.ai.save') }}</Button>
           </CardFooter>
         </Card>
-      </TabsContent>
-
-      <!-- Rotation Tab -->
-      <TabsContent value="rotation">
-        <RotationSettingsPanel
-          :settings="rotationSettings"
-          :is-ready="isReady"
-          :is-saving="isSaving"
-          @save="handleSaveRotation"
-        />
       </TabsContent>
 
       <!-- Notifications Tab -->
@@ -281,6 +261,16 @@ watch(selectedPrompt, async (value) => {
               </div>
 
               <!-- Env Config Status -->
+              <div class="flex items-center justify-between border-b pb-4">
+                <div>
+                  <h3 class="font-medium">闲鱼登录态</h3>
+                  <p class="text-sm text-gray-500">单账号模式，登录过期时前往更新即可。</p>
+                </div>
+                <Button variant="outline" size="sm" @click="$router.push('/accounts')">
+                  管理登录态
+                </Button>
+              </div>
+
               <div>
                 <div class="flex items-center justify-between mb-4">
                     <div>

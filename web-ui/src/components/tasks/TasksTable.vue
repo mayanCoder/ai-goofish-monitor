@@ -129,7 +129,7 @@ const emit = defineEmits<{
                   ]"
                 >
                   <component :is="isKeywordMode(task) ? Keyboard : BrainCircuit" class="mr-1 h-3 w-3" />
-                  {{ isKeywordMode(task) ? 'KEYWORD' : 'AI' }}
+                  {{ isKeywordMode(task) ? '关键词' : 'AI 筛选' }}
                 </Badge>
               </div>
 
@@ -241,12 +241,12 @@ const emit = defineEmits<{
               v-if="!task.is_running"
               size="sm"
               class="flex-1 min-w-[120px]"
-              :class="task.enabled ? '' : 'pointer-events-none opacity-50'"
-              :aria-label="`${t('tasks.table.start')} ${task.task_name}`"
+              :variant="task.enabled ? 'default' : 'outline'"
+              :aria-label="`${task.enabled ? t('tasks.table.start') : '再找一轮'} ${task.task_name}`"
               @click="emit('run-task', task.id)"
             >
               <Play class="mr-1 h-3.5 w-3.5 fill-current" />
-              {{ t('tasks.table.start') }}
+              {{ task.enabled ? '开始扫描' : '再找一轮' }}
             </Button>
             <Button
               v-else
@@ -333,8 +333,8 @@ const emit = defineEmits<{
                 />
                 <div class="flex items-center gap-1.5">
                   <div :class="[ 'w-1.5 h-1.5 rounded-full shadow-sm', task.is_running ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300' ]"></div>
-                  <span :class="[ 'text-[9px] font-black tracking-widest uppercase', task.is_running ? 'text-emerald-600' : 'text-slate-400' ]">
-                    {{ task.is_running ? 'ACTIVE' : 'IDLE' }}
+                  <span :class="[ 'text-[10px] font-bold', task.is_running ? 'text-emerald-600' : (task.enabled ? 'text-slate-500' : 'text-amber-600') ]">
+                    {{ task.is_running ? '扫描中' : (task.enabled ? '待触发' : '已停止') }}
                   </span>
                 </div>
               </div>
@@ -353,7 +353,7 @@ const emit = defineEmits<{
                     ]"
                   >
                     <component :is="isKeywordMode(task) ? Keyboard : BrainCircuit" class="w-2.5 h-2.5 mr-1" />
-                    {{ isKeywordMode(task) ? 'KEYWORD' : 'AI ENGINE' }}
+                    {{ isKeywordMode(task) ? '关键词' : 'AI 筛选' }}
                   </Badge>
                 </div>
                 
@@ -434,7 +434,7 @@ const emit = defineEmits<{
               <div class="inline-flex flex-col items-center gap-1.5">
                 <div class="flex items-center gap-1.5 bg-slate-100/50 border border-slate-200/30 px-2 py-1 rounded-lg">
                   <Clock class="w-3 h-3 text-slate-400" />
-                  <span class="text-[11px] font-black text-slate-600 tracking-tight">{{ task.cron || 'MANUAL' }}</span>
+                  <span class="text-[11px] font-bold text-slate-600 tracking-tight">{{ task.cron || '手动触发' }}</span>
                 </div>
                 <div
                   class="px-2 py-1 rounded-md bg-amber-50/60 border border-amber-100/80 min-w-[112px]"
@@ -466,14 +466,14 @@ const emit = defineEmits<{
                   <Button
                     v-if="!task.is_running"
                     size="sm" 
-                    variant="default"
-                    class="h-8 px-3 rounded-lg shadow-sm transition-all active:scale-95 text-white border-none"
-                    :class="task.enabled ? 'bg-primary hover:bg-primary/90' : 'bg-slate-200 text-slate-400 pointer-events-none opacity-50'"
-                    :aria-label="`${t('tasks.table.start')} ${task.task_name}`"
+                    :variant="task.enabled ? 'default' : 'outline'"
+                    class="h-8 px-3 rounded-lg shadow-sm transition-all active:scale-95"
+                    :class="task.enabled ? 'bg-primary hover:bg-primary/90 text-white border-none' : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'"
+                    :aria-label="`${task.enabled ? '开始扫描' : '再找一轮'} ${task.task_name}`"
                     @click="emit('run-task', task.id)"
                   >
                   <Play class="w-3 h-3 mr-1.5 fill-current" />
-                  <span class="font-bold text-[11px]">{{ t('tasks.table.start') }}</span>
+                  <span class="font-bold text-[11px]">{{ task.enabled ? '开始扫描' : '再找一轮' }}</span>
                 </Button>
                   <Button
                     v-else

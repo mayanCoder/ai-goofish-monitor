@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 import { i18n } from './i18n'
+import { wsService } from './services/websocket'
 import './assets/main.css'
 
 const app = createApp(App)
@@ -9,4 +10,5 @@ const app = createApp(App)
 app.use(router)
 app.use(i18n)
 
+wsService.start()
 app.mount('#app')

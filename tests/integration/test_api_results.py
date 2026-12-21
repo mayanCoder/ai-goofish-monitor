@@ -414,3 +414,98 @@ def test_results_blacklist_rules_hide_items_from_view_and_insights(tmp_path, mon
     assert download_resp.status_code == 200
     assert "MacBook Air Intel i5 8+256" in download_resp.text
     assert "MacBook Pro Intel 13寸" in download_resp.text
+
+
+def test_select_item_marks_selected_and_stops_matching_task(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    jsonl_dir = tmp_path / "jsonl"
+    jsonl_dir.mkdir(parents=True, exist_ok=True)
+    target_file = jsonl_dir / "switch_full_data.jsonl"
+
+    records = [
+        {
+            "爬取时间": "2026-01-04T10:00:00",
+            "搜索关键字": "switch",
+            "任务名称": "Switch 找货",
+            "商品信息": {
+                "商品ID": "3001",
+                "商品标题": "Nintendo Switch OLED",
+                "商品链接": "https://www.goofish.com/item?id=3001",
+                "当前售价": "¥1350",
+            },
+            "卖家信息": {"卖家昵称": "个人卖家"},
+            "ai_analysis": {
+                "analysis_source": "ai",
+                "is_recommended": True,
+                "reason": "成色很好",
+            },
+        }
+    ]
+    _write_jsonl(target_file, records)
+
+    from src.api.dependencies import (
+        get_process_service,
+        get_scheduler_service,
+        get_task_service,
+    )
+    from src.domain.models.task import Task
+
+    task = Task(
+        id=1,
+        task_name="Switch 找货",
+        enabled=True,
+        keyword="switch",
+        description="想找一台 OLED 个人自用",
+        max_pages=2,
+        personal_only=True,
+        cron="*/30 * * * *",
+        ai_prompt_base_file="prompts/base_prompt.txt",
+        ai_prompt_criteria_file="prompts/macbook_criteria.txt",
+        is_running=True,
+    )
+
+    updated_calls = []
+    stopped_calls = []
+    reloaded = []
+
+    class FakeTaskService:
+        async def get_all_tasks(self):
+            return [task]
+
+        async def update_task(self, task_id, task_update):
+            updated_calls.append((task_id, task_update.enabled, task_update.is_running))
+            task.enabled = task_update.enabled if task_update.enabled is not None else task.enabled
+            task.is_running = task_update.is_running if task_update.is_running is not None else task.is_running
+            return task
+
+    class FakeProcessService:
+        def is_running(self, task_id):
+            return task_id == 1
+
+        async def stop_task(self, task_id):
+            stopped_calls.append(task_id)
+            return True
+
+    class FakeSchedulerService:
+        async def reload_jobs(self, tasks):
+            reloaded.append(len(tasks))
+
+    app = FastAPI()
+    app.include_router(results.router)
+    app.dependency_overrides[get_task_service] = lambda: FakeTaskService()
+    app.dependency_overrides[get_process_service] = lambda: FakeProcessService()
+    app.dependency_overrides[get_scheduler_service] = lambda: FakeSchedulerService()
+    client = TestClient(app)
+
+    resp = client.post("/api/results/switch_full_data.jsonl/items/3001/select")
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["status"] == "selected"
+    assert payload["stopped_task_ids"] == [1]
+    assert stopped_calls == [1]
+    assert updated_calls == [(1, False, False)]
+    assert reloaded == [1]
+
+    list_resp = client.get("/api/results/switch_full_data.jsonl")
+    assert list_resp.status_code == 200
+    assert list_resp.json()["items"][0]["_status"] == "selected"

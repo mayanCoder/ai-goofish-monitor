@@ -7,7 +7,7 @@ def test_create_list_update_delete_task(api_client, api_context, sample_task_pay
     assert response.status_code == 200
     created = response.json()["task"]
     assert created["task_name"] == sample_task_payload["task_name"]
-    assert created["analyze_images"] is True
+    assert created["analyze_images"] is False
     assert created["next_run_at"] == "2026-03-19T08:15:00+08:00"
 
     response = api_client.get("/api/tasks")
@@ -15,7 +15,7 @@ def test_create_list_update_delete_task(api_client, api_context, sample_task_pay
     tasks = response.json()
     assert len(tasks) == 1
     assert tasks[0]["keyword"] == sample_task_payload["keyword"]
-    assert tasks[0]["analyze_images"] is True
+    assert tasks[0]["analyze_images"] is False
     assert tasks[0]["next_run_at"] == "2026-03-19T08:15:00+08:00"
 
     response = api_client.patch("/api/tasks/0", json={"enabled": False, "analyze_images": False})

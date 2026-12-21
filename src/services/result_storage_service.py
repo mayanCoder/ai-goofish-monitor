@@ -69,7 +69,10 @@ def _build_query_conditions(
 def _sort_expression(sort_by: str, sort_order: str) -> str:
     column = SORT_COLUMN_MAP.get(sort_by, SORT_COLUMN_MAP["crawl_time"])
     direction = "ASC" if sort_order == "asc" else "DESC"
-    return f"(CASE WHEN status = 'active' THEN 0 ELSE 1 END), {column} {direction}, id {direction}"
+    return (
+        "(CASE WHEN status = 'selected' THEN 0 WHEN status = 'active' THEN 1 ELSE 2 END), "
+        f"{column} {direction}, id {direction}"
+    )
 
 
 def _load_blacklist_keywords_from_conn(conn, filename: str) -> list[str]:
@@ -95,7 +98,7 @@ def _decorate_record_visibility(record: dict, status: str | None, blacklist_keyw
     hidden_reason = None
     if status == "expired":
         hidden_reason = "expired"
-    elif status and status != "active":
+    elif status and status not in {"active", "selected"}:
         hidden_reason = "manual"
     elif matched_keywords:
         hidden_reason = "rule"
@@ -403,10 +406,31 @@ def _load_result_summary_sync(filename: str) -> dict | None:
 
 
 async def update_item_status(filename: str, item_id: str, status: str) -> bool:
-    valid = {"active", "hidden", "expired"}
+    valid = {"active", "hidden", "expired", "selected"}
     if status not in valid:
         raise ValueError(f"status must be one of {valid}")
     return await asyncio.to_thread(_update_item_status_sync, filename, item_id, status)
+
+
+async def load_item_record(filename: str, item_id: str) -> dict | None:
+    return await asyncio.to_thread(_load_item_record_sync, filename, item_id)
+
+
+def _load_item_record_sync(filename: str, item_id: str) -> dict | None:
+    bootstrap_sqlite_storage()
+    with sqlite_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT raw_json, status
+            FROM result_items
+            WHERE result_filename = ? AND item_id = ?
+            LIMIT 1
+            """,
+            (filename, item_id),
+        ).fetchone()
+    if row is None:
+        return None
+    return _parse_raw_record(str(row["raw_json"]), status=row["status"])
 
 
 def _update_item_status_sync(filename: str, item_id: str, status: str) -> bool:

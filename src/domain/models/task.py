@@ -114,7 +114,7 @@ class Task(BaseModel):
     enabled: bool
     keyword: str
     description: Optional[str] = ""
-    analyze_images: bool = True
+    analyze_images: bool = False
     max_pages: int
     personal_only: bool
     min_price: Optional[str] = None
@@ -164,7 +164,7 @@ class TaskCreate(BaseModel):
     enabled: bool = True
     keyword: str
     description: Optional[str] = ""
-    analyze_images: bool = True
+    analyze_images: bool = False
     max_pages: int = 3
     personal_only: bool = True
     min_price: Optional[str] = None
@@ -297,7 +297,7 @@ class TaskGenerateRequest(BaseModel):
     task_name: str
     keyword: str
     description: Optional[str] = ""
-    analyze_images: bool = True
+    analyze_images: bool = False
     personal_only: bool = True
     min_price: Optional[str] = None
     max_price: Optional[str] = None

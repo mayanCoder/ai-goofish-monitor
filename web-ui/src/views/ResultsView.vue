@@ -31,6 +31,7 @@ const {
   exportSelectedResults,
   deleteSelectedFile,
   toggleItemBlock,
+  selectItem,
   blacklistKeywords,
   isSavingBlacklist,
   saveBlacklistRules,
@@ -112,6 +113,25 @@ function parseBlacklistKeywords(input: string) {
     .filter(Boolean)
 }
 
+async function handleSelectItem(item: ResultItem) {
+  try {
+    const res = await selectItem(item)
+    const stoppedCount = res?.stopped_task_ids?.length ?? 0
+    toast({
+      title: '已选定商品',
+      description: stoppedCount > 0
+        ? `已停止 ${stoppedCount} 个对应任务，等待你下次手动触发新一轮。`
+        : '已标记为已选定（当前没有启用中的对应任务）。',
+    })
+  } catch (e) {
+    toast({
+      title: '选定商品失败',
+      description: (e as Error).message,
+      variant: 'destructive',
+    })
+  }
+}
+
 async function handleSaveBlacklistRules() {
   try {
     await saveBlacklistRules(parseBlacklistKeywords(blacklistDraft.value))
@@ -157,7 +177,12 @@ async function handleSaveBlacklistRules() {
 
     <ResultsInsightsPanel :insights="insights" :selected-task-label="selectedTaskLabel" />
 
-    <ResultsGrid :results="results" :is-loading="isLoading" @toggle-block="toggleItemBlock" />
+    <ResultsGrid
+      :results="results"
+      :is-loading="isLoading"
+      @toggle-block="toggleItemBlock"
+      @select-item="handleSelectItem"
+    />
 
     <Dialog v-model:open="isDeleteDialogOpen">
       <DialogContent class="sm:max-w-[420px]">

@@ -9,6 +9,27 @@ from dataclasses import dataclass
 from typing import Awaitable, Callable, Optional
 
 from src.keyword_rule_engine import build_search_text, evaluate_keyword_rules
+from src.services.result_blacklist_service import match_blacklist_keywords
+
+MAX_SELLER_ITEMS_FOR_AI = 20
+MAX_SELLER_RATINGS_FOR_AI = 30
+
+
+def _trim_record_for_ai(record: dict) -> dict:
+    """截断过长的卖家历史列表，避免单次 AI 调用 token 暴涨。"""
+    trimmed = copy.deepcopy(record)
+    seller_info = trimmed.get("卖家信息")
+    if not isinstance(seller_info, dict):
+        return trimmed
+    items = seller_info.get("卖家发布的商品列表")
+    if isinstance(items, list) and len(items) > MAX_SELLER_ITEMS_FOR_AI:
+        seller_info["卖家发布的商品列表"] = items[:MAX_SELLER_ITEMS_FOR_AI]
+        seller_info["卖家发布的商品总数_截断前"] = len(items)
+    ratings = seller_info.get("卖家收到的评价列表")
+    if isinstance(ratings, list) and len(ratings) > MAX_SELLER_RATINGS_FOR_AI:
+        seller_info["卖家收到的评价列表"] = ratings[:MAX_SELLER_RATINGS_FOR_AI]
+        seller_info["卖家收到的评价总数_截断前"] = len(ratings)
+    return trimmed
 
 
 SellerLoader = Callable[[str], Awaitable[dict]]
@@ -30,6 +51,7 @@ class ItemAnalysisJob:
     seller_id: Optional[str]
     zhima_credit_text: Optional[str]
     registration_duration_text: str
+    blacklist_keywords: tuple[str, ...] = ()
 
 
 class ItemAnalysisDispatcher:
@@ -121,12 +143,23 @@ class ItemAnalysisDispatcher:
         return payload
 
     async def _run_ai_analysis(self, job: ItemAnalysisJob, record: dict) -> dict:
+        if job.blacklist_keywords:
+            matched_blacklist = match_blacklist_keywords(record, job.blacklist_keywords)
+            if matched_blacklist:
+                return {
+                    "analysis_source": "ai",
+                    "is_recommended": False,
+                    "reason": f"命中黑名单规则，已跳过AI分析：{', '.join(matched_blacklist)}",
+                    "keyword_hit_count": 0,
+                    "skipped_by_blacklist": True,
+                }
         image_paths: list[str] = []
         try:
             image_paths = await self._download_images(job, record)
             if not job.prompt_text:
                 return self._build_ai_error_result("任务未配置AI prompt，跳过分析。")
-            ai_result = await self._ai_analyzer(record, image_paths, job.prompt_text)
+            ai_record = _trim_record_for_ai(record)
+            ai_result = await self._ai_analyzer(ai_record, image_paths, job.prompt_text)
             if not ai_result:
                 return self._build_ai_error_result(
                     "AI analysis returned None after retries.",
